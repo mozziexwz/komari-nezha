@@ -10,12 +10,12 @@ import { Loader } from "@/components/loading/Loader"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { SORT_ORDERS, SORT_TYPES } from "@/context/sort-context"
+import { SORT_ORDERS, SORT_TYPES, SortOrder, SortType } from "@/context/sort-context"
 import { useSort } from "@/hooks/use-sort"
 import { useStatus } from "@/hooks/use-status"
 import { useWebSocketContext } from "@/hooks/use-websocket-context"
 import { fetchServerGroup } from "@/lib/nezha-api"
-import { cn, formatNezhaInfo } from "@/lib/utils"
+import { cn, compareRemainingDays, formatNezhaInfo, getServerRemainingDays } from "@/lib/utils"
 import { NezhaWebsocketResponse } from "@/types/nezha-api"
 import { ServerGroup } from "@/types/nezha-api"
 import { ArrowDownIcon, ArrowUpIcon, ArrowsUpDownIcon, ChartBarSquareIcon, MapIcon, ViewColumnsIcon } from "@heroicons/react/20/solid"
@@ -175,12 +175,12 @@ export default function Servers() {
       ? filteredServers
       : filteredServers.filter((server) => [status].includes(formatNezhaInfo(nezhaWsData.now, server).online ? "online" : "offline"))
 
-  filteredServers = filteredServers.sort((a, b) => {
+  filteredServers = [...filteredServers].sort((a, b) => {
     const serverAInfo = formatNezhaInfo(nezhaWsData.now, a)
     const serverBInfo = formatNezhaInfo(nezhaWsData.now, b)
 
-    if (sortType !== "name") {
-      // 仅在非 "name" 排序时，先按在线状态排序
+    if (sortType !== "name" && sortType !== "remaining") {
+      // 仅在非 "name" / "remaining" 排序时，先按在线状态排序
       if (!serverAInfo.online && serverBInfo.online) return 1
       if (serverAInfo.online && !serverBInfo.online) return -1
       if (!serverAInfo.online && !serverBInfo.online) {
@@ -188,6 +188,18 @@ export default function Servers() {
         // 这里选择保持原序
         return 0
       }
+    }
+
+    if (sortType === "remaining") {
+      const remainingCmp = compareRemainingDays(getServerRemainingDays(a), getServerRemainingDays(b), sortOrder)
+      if (remainingCmp !== 0) return remainingCmp
+      const weightCmp = (b.display_index ?? 0) - (a.display_index ?? 0)
+      if (weightCmp !== 0) return weightCmp
+      return a.name.localeCompare(b.name)
+    }
+
+    if (sortType === "default") {
+      return (b.display_index ?? 0) - (a.display_index ?? 0)
     }
 
     let comparison = 0
@@ -206,10 +218,10 @@ export default function Servers() {
         comparison = (a.state?.cpu ?? 0) - (b.state?.cpu ?? 0)
         break
       case "mem":
-        comparison = (formatNezhaInfo(nezhaWsData.now, a).mem ?? 0) - (formatNezhaInfo(nezhaWsData.now, b).mem ?? 0)
+        comparison = (serverAInfo.mem ?? 0) - (serverBInfo.mem ?? 0)
         break
       case "disk":
-        comparison = (formatNezhaInfo(nezhaWsData.now, a).disk ?? 0) - (formatNezhaInfo(nezhaWsData.now, b).disk ?? 0)
+        comparison = (serverAInfo.disk ?? 0) - (serverBInfo.disk ?? 0)
         break
       case "up":
         comparison = (a.state?.net_out_speed ?? 0) - (b.state?.net_out_speed ?? 0)
@@ -326,7 +338,9 @@ export default function Servers() {
                 },
               )}
             >
-              <p className="text-[10px] font-bold whitespace-nowrap">{sortType === "default" ? "Sort" : sortType.toUpperCase()}</p>
+              <p className="text-[10px] font-bold whitespace-nowrap">
+                {sortType === "default" ? t("sort.label", "Sort") : t(`sort.types.${sortType}`, sortType.toUpperCase())}
+              </p>
               {sortOrder === "asc" && sortType !== "default" ? (
                 <ArrowUpIcon className="size-[13px]" />
               ) : sortOrder === "desc" && sortType !== "default" ? (
@@ -339,30 +353,39 @@ export default function Servers() {
           <PopoverContent className="p-4 w-[240px] rounded-lg">
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground">Sort by</Label>
-                <Select value={sortType} onValueChange={setSortType}>
+                <Label className="text-xs font-medium text-muted-foreground">{t("sort.sortBy", "Sort by")}</Label>
+                <Select
+                  value={sortType}
+                  onValueChange={(value) => {
+                    const nextType = value as SortType
+                    if (sortType === "default" && nextType === "remaining") {
+                      setSortOrder("asc")
+                    }
+                    setSortType(nextType)
+                  }}
+                >
                   <SelectTrigger className="w-full text-xs h-8">
-                    <SelectValue placeholder="Choose type" />
+                    <SelectValue placeholder={t("sort.chooseType", "Choose type")} />
                   </SelectTrigger>
                   <SelectContent>
                     {SORT_TYPES.map((type) => (
                       <SelectItem key={type} value={type} className="text-xs">
-                        {type.charAt(0).toUpperCase() + type.slice(1)}
+                        {t(`sort.types.${type}`, type.charAt(0).toUpperCase() + type.slice(1))}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground">Sort order</Label>
-                <Select value={sortOrder} onValueChange={setSortOrder} disabled={sortType === "default"}>
+                <Label className="text-xs font-medium text-muted-foreground">{t("sort.sortOrder", "Sort order")}</Label>
+                <Select value={sortOrder} onValueChange={(value) => setSortOrder(value as SortOrder)} disabled={sortType === "default"}>
                   <SelectTrigger className="w-full text-xs h-8">
-                    <SelectValue placeholder="Choose order" />
+                    <SelectValue placeholder={t("sort.chooseOrder", "Choose order")} />
                   </SelectTrigger>
                   <SelectContent>
                     {SORT_ORDERS.map((order) => (
                       <SelectItem key={order} value={order} className="text-xs">
-                        {order.charAt(0).toUpperCase() + order.slice(1)}
+                        {t(`sort.orders.${order}`, order.charAt(0).toUpperCase() + order.slice(1))}
                       </SelectItem>
                     ))}
                   </SelectContent>

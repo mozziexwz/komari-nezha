@@ -118,5 +118,30 @@
   "footer": {
     "themeBy": "Design von "
   },
-  "login": "Login"
+  "login": "Login",
+  "sort": {
+    "label": "Sortieren",
+    "sortBy": "Sortieren nach",
+    "sortOrder": "Sortierreihenfolge",
+    "chooseType": "Typ wählen",
+    "chooseOrder": "Reihenfolge wählen",
+    "types": {
+      "default": "Standard",
+      "remaining": "Verbleibende Tage",
+      "name": "Name",
+      "uptime": "Uptime",
+      "system": "System",
+      "cpu": "CPU",
+      "mem": "Speicher",
+      "disk": "Festplatte",
+      "up": "Upload",
+      "down": "Download",
+      "up total": "Upload gesamt",
+      "down total": "Download gesamt"
+    },
+    "orders": {
+      "desc": "Absteigend",
+      "asc": "Aufsteigend"
+    }
+  }
 }

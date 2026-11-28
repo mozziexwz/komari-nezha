@@ -21,16 +21,16 @@ let __rpc2_refcount = 0;
 
 export const SharedClient = () => {
   if (!__rpc2_singleton__) {
-    __rpc2_singleton__ = new RPC2Client(endpoint, { autoConnect: true });
+    __rpc2_singleton__ = new RPC2Client(endpoint, { autoConnect: false });
   }
   return __rpc2_singleton__;
 }
 
 export const RPC2Provider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // 创建/复用客户端实例，默认启用自动连接
+  // 创建/复用客户端实例，延迟到鉴权与私有站点检查通过后再建立 WebSocket 连接
   const [client] = useState(() => {
     if (!__rpc2_singleton__) {
-      __rpc2_singleton__ = new RPC2Client(endpoint, { autoConnect: true });
+      __rpc2_singleton__ = new RPC2Client(endpoint, { autoConnect: false });
     }
     return __rpc2_singleton__;
   });

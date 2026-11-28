@@ -1,5 +1,21 @@
 # 更新日志
 
+## v1.2.0
+
+### 新增
+
+- 首页服务器列表新增「按剩余天数排序（`remaining`）」，支持升序（即将到期/已过期在前）与降序（永久/长期在前），未设置到期时间的节点始终排在末尾；排序菜单同步支持多语言显示。
+- 资产统计浮窗新增「剩余天数 正序 / 倒序」排序选项，免费或未配置价格但设置了到期时间的节点同样参与剩余天数排序。
+- 主题托管配置新增「默认排序方式（`DefaultSortType`）」与「默认排序方向（`DefaultSortOrder`）」。
+
+### 适配 Komari 1.6.2 & 修复
+
+- 修复在 Komari `1.6.2` 下服务重启后尚未上报的离线节点或新建未连接节点因 `common:getNodesLatestStatus` 仅返回内存上报记录而被误过滤消失的问题；改为以 `common:getNodes` 为权威节点列表，并在已上报节点从状态表中消失或出现新节点时自动刷新节点表。
+- 修复在 Komari `1.6.2` 私密站点模式下未登录时提前建立 `/api/rpc2` WebSocket 并持续轮询触发 401 报错的问题，改为在通过私密站点检查后再挂载轮询与建立连接，并为 RPC2 HTTP 请求补充 `credentials: "include"`。
+- 修复 `updateThemeSetting` 硬编码主题名与全量覆盖风险：改为动态读取 `/api/public` 返回的当前激活主题并在保存前合并最新配置；`fetchLoginUser` 改为基于 `logged_in === true` 判定登录状态。
+- 修正 `tcp_conn_count` 计算方式（`connections - connections_udp`），避免把 UDP 连接重复计入 TCP；将 Go 零值到期时间（年份 `< 2`）按未设置处理。
+- 将 `komari-theme.json` 中非标准 `"type": "input"` 规范为 Komari `1.6.2` 标准的 `"type": "string"`，更新仓库 `url` 为 `https://github.com/mozziexwz/komari-nezha`，并支持推送 `v*` 标签自动构建发布 GitHub Release。
+
 ## v1.1.7
 
 ### 调整

@@ -116,19 +116,21 @@ async function fetchPingMetricSeries(
   maxPoints: number,
 ): Promise<{ series: KomariMetricSeries[]; tasks: KomariPingTask[] }> {
   const client = SharedClient()
-  const result = await client.callViaHTTP<Record<string, unknown>, KomariMetricResponse>(
-    "public:queryMetrics",
-    {
-      metric_keys: [PING_LATENCY_METRIC, PING_LOSS_METRIC],
-      ...params,
-      downsample: true,
-      max_points: maxPoints,
-      aggregation: "avg",
-      fill_empty: false,
-    },
-    { timeout: 30000 },
-  )
-  const taskResult = await client.callViaHTTP<undefined, KomariPingTask[]>("public:getPublicPingTasks", undefined, { timeout: 30000 })
+  const [result, taskResult] = await Promise.all([
+    client.callViaHTTP<Record<string, unknown>, KomariMetricResponse>(
+      "public:queryMetrics",
+      {
+        metric_keys: [PING_LATENCY_METRIC, PING_LOSS_METRIC],
+        ...params,
+        downsample: true,
+        max_points: maxPoints,
+        aggregation: "avg",
+        fill_empty: false,
+      },
+      { timeout: 30000 },
+    ),
+    client.callViaHTTP<undefined, KomariPingTask[]>("public:getPublicPingTasks", undefined, { timeout: 30000 }),
+  ])
   const tasks = Array.isArray(taskResult) ? taskResult : []
   const taskClients = new Map(tasks.map((task) => [String(task.id), new Set(task.clients || [])]))
   const series = Array.isArray(result?.series)
@@ -362,11 +364,12 @@ export const fetchLoginUser = async (): Promise<LoginUserResponse> => {
   if (km_me.error) {
     throw new Error(km_me.error)
   }
+  const loggedIn = km_me?.logged_in === true
   const data: LoginUserResponse = {
     success: true,
     data: {
-      id: uuidToNumber(km_me.uuid),
-      username: km_me.username,
+      id: loggedIn ? uuidToNumber(km_me.uuid || km_me.username || "admin") || 1 : 0,
+      username: km_me.username || "",
       password: "********",
       created_at: DateTime.now().toISO() || "",
       updated_at: DateTime.now().toISO() || "",
@@ -731,9 +734,30 @@ export const fetchService = async (): Promise<ServiceResponse> => {
 
 export const updateThemeSetting = async (key: string, value: unknown): Promise<void> => {
   const win = window as unknown as Record<string, unknown>
-  const current = (win.__themeSettings as Record<string, unknown>) || {}
+  let activeTheme = typeof win.__activeTheme === "string" && win.__activeTheme ? win.__activeTheme : "nezha-BITJEBE"
+  let current = (win.__themeSettings as Record<string, unknown>) || {}
+
+  // Komari 1.6.2 的 /api/admin/theme/settings 会全量替换该主题的配置 JSON，
+  // 写入前拉取一次最新配置合并，避免覆盖后台其他标签页刚保存的改动。
+  try {
+    const publicRes = await fetch("/api/public", { credentials: "include", cache: "no-store" })
+    if (publicRes.ok) {
+      const publicJson = await publicRes.json()
+      const km_public = publicJson?.data || publicJson
+      if (typeof km_public?.theme === "string" && km_public.theme) {
+        activeTheme = km_public.theme
+        win.__activeTheme = activeTheme
+      }
+      if (km_public?.theme_settings && typeof km_public.theme_settings === "object" && !Array.isArray(km_public.theme_settings)) {
+        current = km_public.theme_settings as Record<string, unknown>
+      }
+    }
+  } catch {
+    // 兜底使用本地已缓存配置
+  }
+
   const updated = { ...current, [key]: value }
-  const res = await fetch(`/api/admin/theme/settings?theme=nezha-BITJEBE`, {
+  const res = await fetch(`/api/admin/theme/settings?theme=${encodeURIComponent(activeTheme)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
@@ -786,11 +810,15 @@ export const fetchSetting = async (): Promise<SettingResponse> => {
   }
 
   // Apply managed theme configuration to window.* variables
+  const win = window as unknown as Record<string, unknown>
+  if (typeof km_public.theme === "string" && km_public.theme) {
+    win.__activeTheme = km_public.theme
+  }
   const themeSettings = km_public.theme_settings
   if (themeSettings && typeof themeSettings === "object") {
-    ;(window as unknown as Record<string, unknown>).__themeSettings = { ...themeSettings }
+    win.__themeSettings = { ...themeSettings }
     for (const [key, value] of Object.entries(themeSettings)) {
-      ;(window as unknown as Record<string, unknown>)[key] = value
+      win[key] = value
     }
   }
   let version = "unknown"

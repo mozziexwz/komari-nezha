@@ -196,6 +196,48 @@ export function getDaysBetweenDates(date1: string, date2: string): number {
   return Math.round((firstDate.getTime() - secondDate.getTime()) / oneDay)
 }
 
+export function getServerRemainingDays(server: NezhaServer): number | null {
+  const parsed = parsePublicNote(server.public_note || "")
+  const billingData = parsed?.billingDataMod
+  const rawEndDate = billingData?.endDate || server.expired_at || ""
+  if (!rawEndDate) return null
+
+  if (rawEndDate.startsWith("0000-00-00")) {
+    return Number.POSITIVE_INFINITY
+  }
+
+  const end = dayjs(rawEndDate)
+  if (!end.isValid() || end.year() < 2) {
+    return null
+  }
+  if (end.diff(dayjs(), "year", true) > 100) {
+    return Number.POSITIVE_INFINITY
+  }
+
+  try {
+    const result = getDaysBetweenDatesWithAutoRenewal(
+      billingData || {
+        startDate: "",
+        endDate: rawEndDate,
+        autoRenewal: "0",
+        cycle: "",
+        amount: "",
+      },
+    )
+    return Number.isFinite(result.days) ? result.days : null
+  } catch {
+    return null
+  }
+}
+
+export function compareRemainingDays(aDays: number | null, bDays: number | null, sortOrder: "asc" | "desc"): number {
+  if (aDays === null && bDays === null) return 0
+  if (aDays === null) return 1
+  if (bDays === null) return -1
+  if (aDays === bDays) return 0
+  return sortOrder === "asc" ? aDays - bDays : bDays - aDays
+}
+
 export const fetcher = (url: string) =>
   fetch(url)
     .then((res) => {
@@ -526,6 +568,7 @@ export const uuidToNumber = (uuid: string): number => {
 }
 
 let km_servers_cache: any[] = []
+const seenStatusUuids = new Set<string>()
 
 const countryFlagToCode = (flag: string): string => {
   const value = String(flag || "").trim()
@@ -657,14 +700,18 @@ function buildPublicNoteFromNode(server: any, existingPublicNote?: string): stri
         : ""
 
     // 起止时间：优先使用 created_at/expired_at；若缺失 startDate 且存在 bc+expired_at，则回推
+    // Komari 1.6.2 中 year < 2（如 Go 零值时间 0001-01-01）视为未设置到期时间
     const expiredRaw: string = server?.expired_at || ""
-    const endDate: string =
-      expiredRaw && dayjs(expiredRaw).isValid() && dayjs(expiredRaw).diff(dayjs(), "year", true) > 100
+    const expiredDate = expiredRaw ? dayjs(expiredRaw) : null
+    const hasValidExpired = !!expiredDate && expiredDate.isValid() && expiredDate.year() >= 2
+    const endDate: string = !hasValidExpired
+      ? ""
+      : expiredDate.diff(dayjs(), "year", true) > 100
         ? "0000-00-00T23:59:59+08:00"
         : expiredRaw
     // 生成 startDate；若其年份小于 0002 年，则视为未填写（置为空）
     const startDateCandidate =
-      server?.created_at || (expiredRaw && bc ? dayjs(expiredRaw).subtract(bc, "day").toISOString() : null)
+      server?.created_at || (hasValidExpired && bc ? dayjs(expiredRaw).subtract(bc, "day").toISOString() : null)
     const startDate =
       startDateCandidate && dayjs(startDateCandidate).isValid() && dayjs(startDateCandidate).year() < 2 ? null : startDateCandidate
 
@@ -714,97 +761,50 @@ function buildPublicNoteFromNode(server: any, existingPublicNote?: string): stri
 
 export const komariToNezhaWebsocketResponse = (data: any): NezhaWebsocketResponse => {
   // 每次 WS tick 都尝试拿一次节点列表;getKomariNodes 自带 2 分钟 TTL,
-  // 命中缓存时几乎零开销,TTL 过期后会触发刷新,从而让后端删除的服务器
-  // 在 ≤2 分钟内从前端消失(否则 km_servers_cache 一旦填充就永不更新,
-  // 已删除的机器会以"幽灵卡片"形式残留:名称来自缓存、所有指标为 0、
-  // last_active=0000-00-00,直到刷新页面)
+  // 命中缓存时几乎零开销,TTL 过期后会触发刷新。
   getKomariNodes()
     .then((res) => {
-      const next = Object.values(res || {})
-      if (next.length > 0) {
-        km_servers_cache = next
+      if (res && typeof res === "object" && !Array.isArray(res)) {
+        km_servers_cache = Object.values(res)
       }
     })
     .catch(() => {
       // 拉取失败保持现有缓存,下一轮自动重试
     })
 
-  // 如果还没有缓存，先按 data 渲染，避免首次为空
+  // 如果还没有缓存，先返回空列表等待节点元数据就绪
   if (!km_servers_cache || km_servers_cache.length === 0) {
     return {
       now: Date.now(),
       servers: [],
     }
-    // const servers: any[] = Object.entries(data || {}).reduce((acc: any[], [uuid, status]: [string, any]) => {
-    //   const host = {
-    //     platform: status.os || "",
-    //     platform_version: status.kernel_version || "",
-    //     cpu: status.cpu_name ? [status.cpu_name] : [],
-    //     gpu: status.gpu_name ? [status.gpu_name] : [],
-    //     mem_total: status.ram_total || 0,
-    //     disk_total: status.disk_total || 0,
-    //     swap_total: status.swap_total || 0,
-    //     arch: status.arch || "",
-    //     boot_time: new Date(status.time).getTime() / 1000 - (status.uptime || 0),
-    //     version: "",
-    //   }
-
-    //   const state = {
-    //     cpu: status.cpu || 0,
-    //     mem_used: status.ram || 0,
-    //     swap_used: status.swap || 0,
-    //     disk_used: status.disk || 0,
-    //     net_in_transfer: status.net_total_down || 0,
-    //     net_out_transfer: status.net_total_up || 0,
-    //     net_in_speed: status.net_in || 0,
-    //     net_out_speed: status.net_out || 0,
-    //     uptime: status.uptime || 0,
-    //     load_1: status.load || 0,
-    //     load_5: status.load5 || 0,
-    //     load_15: status.load15 || 0,
-    //     tcp_conn_count: status.connections || 0,
-    //     udp_conn_count: status.connections_udp || 0,
-    //     process_count: status.process || 0,
-    //     temperatures: status.temp > 0 ? [{ Name: "CPU", Temperature: status.temp }] : [],
-    //     gpu: typeof status.gpu === "number" ? [status.gpu] : [],
-    //   }
-
-    //   acc.push({
-    //     id: uuidToNumber(uuid),
-    //     name: status.name || uuid,
-    //     public_note: "",
-    //     last_active: status.time,
-    //     country_code: status.region ? countryFlagToCode(status.region) : "",
-    //     display_index: 0,
-    //     host,
-    //     state,
-    //   })
-    //   return acc
-    // }, [])
-
-    // return {
-    //   now: Date.now(),
-    //   servers,
-    // }
   }
 
-  // 按缓存列表展示；如果 data 中没有该 uuid，则视为离线
+  // 按节点表缓存列表展示；在 Komari 1.6.2 中，agent_runtime.GetLatestReport() 仅保留内存上报记录，
+  // 服务重启后尚未上报的离线节点或新建未连接节点不会出现在 getNodesLatestStatus 中，
+  // 因此不能直接用 statusMap.has() 过滤掉未上报节点，否则离线节点会从页面消失。
+  // 仅当之前在 statusMap 中出现过的 UUID 突然消失（对应后端 DeleteLatestReport 删除节点）时，
+  // 立即触发一次 getKomariNodes(true) 强制刷新节点列表。
   const statusMap = new Map<string, any>(Object.entries(data || {}))
-  // Komari 的 getNodesLatestStatus 对**离线但仍注册**的服务器会以 online:false 返回,
-  // 只有**被后端删除**的服务器才会从该接口完全消失。因此当 statusMap 非空时,
-  // 把缓存中存在但 statusMap 里没有的 UUID 直接过滤掉,删服务器可以在下一次 WS tick(≤2 秒)
-  // 立即从前端消失,而不必等 km_servers_cache 的 2 分钟 TTL 刷新;
-  // statusMap 为空时(初次加载或瞬时错误)保留全部缓存,避免误删。
-  const hasStatusData = statusMap.size > 0
-  const liveCache = hasStatusData
-    ? km_servers_cache.filter((server: any) => statusMap.has(server.uuid))
-    : km_servers_cache
-  const servers: any[] = liveCache.map((server: any) => {
+  let shouldForceRefreshNodes = false
+  if (statusMap.size > 0) {
+    for (const prevUuid of Array.from(seenStatusUuids)) {
+      if (!statusMap.has(prevUuid)) {
+        seenStatusUuids.delete(prevUuid)
+        shouldForceRefreshNodes = true
+      }
+    }
+    for (const uuid of statusMap.keys()) {
+      seenStatusUuids.add(uuid)
+    }
+  }
+
+  const servers: any[] = km_servers_cache.map((server: any) => {
     const uuid = server.uuid
     const status = statusMap.get(uuid)
     const countryCode = server?.region ? countryFlagToCode(String(server.region)) : ""
     const trafficResetDay = resolveTrafficResetDay(server)
-    // 已处理的 uuid 从映射中移除，避免后续增补阶段重复添加
+    // 已处理的 uuid 从映射中移除，用于识别新增节点
     if (statusMap.has(uuid)) {
       statusMap.delete(uuid)
     }
@@ -838,7 +838,8 @@ export const komariToNezhaWebsocketResponse = (data: any): NezhaWebsocketRespons
           load_1: status.load || 0,
           load_5: status.load5 || 0,
           load_15: status.load15 || 0,
-          tcp_conn_count: status.connections || 0,
+          // Komari common:getNodesLatestStatus 返回的 connections 为 TCP + UDP 总数，减去 connections_udp 得到真实 TCP 连接数
+          tcp_conn_count: Math.max(0, (status.connections || 0) - (status.connections_udp || 0)),
           udp_conn_count: status.connections_udp || 0,
           process_count: status.process || 0,
           temperatures: status.temp > 0 ? [{ Name: "CPU", Temperature: status.temp }] : [],
@@ -884,9 +885,8 @@ export const komariToNezhaWebsocketResponse = (data: any): NezhaWebsocketRespons
     }
   })
 
-  // statusMap 剩余项是后端状态里出现、但节点表缓存里没有的 UUID。
-  // 不再直接追加这类“无元数据机器”，否则删除节点后旧 agent 状态会变成乱码卡片。
-  if (statusMap.size > 0) {
+  // statusMap 剩余项说明后端新增了节点，或之前在线的节点消失（已删除），立即强制刷新节点表
+  if (statusMap.size > 0 || shouldForceRefreshNodes) {
     getKomariNodes(true).catch(() => {
       // 下一轮轮询继续尝试刷新节点表
     })
@@ -920,6 +920,9 @@ export const getKomariNodes = async (force = false) => {
     .call("common:getNodes")
     .then((res) => {
       __nodesCache__ = res
+      if (res && typeof res === "object" && !Array.isArray(res)) {
+        km_servers_cache = Object.values(res)
+      }
       // 设置 TTL 到期清理
       setTimeout(() => {
         __nodesCache__ = null

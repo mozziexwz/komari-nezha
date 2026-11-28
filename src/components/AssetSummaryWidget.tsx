@@ -6,8 +6,10 @@ import { ASSET_COLORS, resolveThemeColor } from "@/lib/theme-colors"
 import {
   calcTrafficUsed,
   cn,
+  compareRemainingDays,
   formatBillingAmount,
   formatNezhaInfo,
+  getServerRemainingDays,
   normalizeBillingCurrency,
   parseBillingAmountNumber,
   parsePublicNote,
@@ -23,7 +25,7 @@ type AssetSummaryWidgetProps = {
 type BillingData = NonNullable<NonNullable<ReturnType<typeof parsePublicNote>>["billingDataMod"]>
 type FormattedServer = ReturnType<typeof formatNezhaInfo>
 type ExchangeRates = Record<string, number>
-type AssetSort = "weight_asc" | "weight_desc" | "price_asc" | "price_desc"
+type AssetSort = "weight_asc" | "weight_desc" | "price_asc" | "price_desc" | "days_asc" | "days_desc"
 
 type AssetItem = {
   id: number
@@ -37,6 +39,7 @@ type AssetItem = {
   monthlyCny: number | null
   remainingCny: number | null
   remainingDays: number | null
+  remainingSortDays: number | null
   isExpired: boolean
   isFree: boolean
   isUsageBased: boolean
@@ -254,6 +257,11 @@ function buildAssetItem(now: number, server: NezhaServer, rates: ExchangeRates):
   const monthlyCny = priceCny !== null && cycleDays ? priceCny / (cycleDays / 30) : null
   const remaining = billing && sourceAmount !== null ? getRemainingSourceValue(billing, sourceAmount) : null
   const remainingCny = remaining && sourceCurrency ? amountToCny(remaining.value, sourceCurrency, rates) : null
+  const remainingSortDays = getServerRemainingDays(server)
+  const effectiveRemainingDays =
+    remaining?.days ?? (remainingSortDays !== null && Number.isFinite(remainingSortDays) ? remainingSortDays : null)
+  const effectiveIsLongTerm = remaining?.isLongTerm || remainingSortDays === Number.POSITIVE_INFINITY
+  const effectiveIsExpired = remaining?.isExpired || (remainingSortDays !== null && Number.isFinite(remainingSortDays) && remainingSortDays < 0)
   const extra = parsed?.planDataMod?.extra || ""
 
   return {
@@ -267,13 +275,14 @@ function buildAssetItem(now: number, server: NezhaServer, rates: ExchangeRates):
     priceCny,
     monthlyCny,
     remainingCny,
-    remainingDays: remaining?.days ?? null,
-    isExpired: remaining?.isExpired || false,
+    remainingDays: effectiveRemainingDays,
+    remainingSortDays,
+    isExpired: effectiveIsExpired,
     // Komari 语义：price === -1 才是真正的"免费"，price === 0 表示未配置价格（不计入资产汇总也不算"免费白嫖"）。
     // 两者都不应贡献资产价值，故汇总维度合并为 isFree；展示文案在 getSourcePriceText 区分。
     isFree: billing?.amount === "-1" || billing?.amount === "0" || sourceAmount === 0,
     isUsageBased: false,
-    isLongTerm: remaining?.isLongTerm || false,
+    isLongTerm: effectiveIsLongTerm,
     isFreeTagged: extra.includes("白嫖"),
     sourcePriceText: getSourcePriceText(billing, sourceCurrency),
   }
@@ -283,6 +292,11 @@ function sortAssetItems(items: AssetItem[], sortBy: AssetSort) {
   return [...items].sort((a, b) => {
     if (sortBy === "weight_asc") return a.displayIndex - b.displayIndex
     if (sortBy === "weight_desc") return b.displayIndex - a.displayIndex
+    if (sortBy === "days_asc" || sortBy === "days_desc") {
+      const daysCmp = compareRemainingDays(a.remainingSortDays, b.remainingSortDays, sortBy === "days_asc" ? "asc" : "desc")
+      if (daysCmp !== 0) return daysCmp
+      return b.displayIndex - a.displayIndex
+    }
 
     const aPrice = a.priceCny ?? Number.MAX_SAFE_INTEGER
     const bPrice = b.priceCny ?? Number.MAX_SAFE_INTEGER
@@ -538,6 +552,8 @@ export default function AssetSummaryWidget({ now, servers }: AssetSummaryWidgetP
                 <option value="weight_desc">权重 倒序</option>
                 <option value="price_asc">价格 正序</option>
                 <option value="price_desc">价格 倒序</option>
+                <option value="days_asc">剩余天数 正序</option>
+                <option value="days_desc">剩余天数 倒序</option>
               </select>
             </div>
             <div className="flex gap-1">

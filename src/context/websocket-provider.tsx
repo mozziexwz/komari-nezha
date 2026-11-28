@@ -35,16 +35,31 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ url, child
   }
 
   useEffect(() => {
-    getKomariNodes() // 尝试缓存
-    getData().then(() => {
-      setConnected(true)
+    let cancelled = false
+    const rpc2 = SharedClient()
+    rpc2.connect().catch(() => {
+      // WebSocket 连接失败时仍通过 HTTP 回退拉取数据
     })
 
+    getKomariNodes()
+      .catch(() => {
+        // 首次拉取节点失败时继续尝试状态轮询
+      })
+      .then(() => {
+        if (cancelled) return
+        return getData().then(() => {
+          if (!cancelled) setConnected(true)
+        })
+      })
+
     intervalRef.current = setInterval(() => {
-      getData()
+      if (!cancelled) {
+        getData()
+      }
     }, 2000)
 
     return () => {
+      cancelled = true
       if (intervalRef.current) {
         clearInterval(intervalRef.current)
         intervalRef.current = null

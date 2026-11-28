@@ -136,5 +136,30 @@
     "offlineReady": "可離線使用之應用程式",
     "newContent": "有新内容可用",
     "reload": "更新"
+  },
+  "sort": {
+    "label": "排序",
+    "sortBy": "排序方式",
+    "sortOrder": "排序方向",
+    "chooseType": "選擇排序方式",
+    "chooseOrder": "選擇排序方向",
+    "types": {
+      "default": "預設",
+      "remaining": "剩餘天數",
+      "name": "名稱",
+      "uptime": "運行時間",
+      "system": "系統",
+      "cpu": "CPU",
+      "mem": "內存",
+      "disk": "存儲",
+      "up": "上傳速率",
+      "down": "下載速率",
+      "up total": "總上傳",
+      "down total": "總下載"
+    },
+    "orders": {
+      "desc": "降序",
+      "asc": "升序"
+    }
   }
 }

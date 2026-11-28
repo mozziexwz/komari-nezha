@@ -133,5 +133,30 @@
   "ToggleLightMode": "Toggle Light Mode",
   "ToggleDarkMode": "Toggle Dark Mode",
   "ToggleSystemMode": "Toggle System Mode",
-  "Home": "Home"
+  "Home": "Home",
+  "sort": {
+    "label": "Sort",
+    "sortBy": "Sort by",
+    "sortOrder": "Sort order",
+    "chooseType": "Choose type",
+    "chooseOrder": "Choose order",
+    "types": {
+      "default": "Default",
+      "remaining": "Remaining Days",
+      "name": "Name",
+      "uptime": "Uptime",
+      "system": "System",
+      "cpu": "CPU",
+      "mem": "Mem",
+      "disk": "Disk",
+      "up": "Up",
+      "down": "Down",
+      "up total": "Up Total",
+      "down total": "Down Total"
+    },
+    "orders": {
+      "desc": "Desc",
+      "asc": "Asc"
+    }
+  }
 }

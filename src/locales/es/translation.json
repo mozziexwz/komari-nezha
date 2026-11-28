@@ -133,5 +133,30 @@
   "ToggleSystemMode": "Activar modo del sistema",
   "footer": {
     "themeBy": "Tema por. "
+  },
+  "sort": {
+    "label": "Ordenar",
+    "sortBy": "Ordenar por",
+    "sortOrder": "Orden",
+    "chooseType": "Elegir tipo",
+    "chooseOrder": "Elegir orden",
+    "types": {
+      "default": "Predeterminado",
+      "remaining": "Días restantes",
+      "name": "Nombre",
+      "uptime": "Tiempo activo",
+      "system": "Sistema",
+      "cpu": "CPU",
+      "mem": "Memoria",
+      "disk": "Disco",
+      "up": "Subida",
+      "down": "Bajada",
+      "up total": "Subida total",
+      "down total": "Bajada total"
+    },
+    "orders": {
+      "desc": "Descendente",
+      "asc": "Ascendente"
+    }
   }
 }

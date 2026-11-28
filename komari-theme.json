@@ -2,9 +2,9 @@
     "name": "nezha-BITJEBE",
     "short": "nezha-BITJEBE",
     "description": "nezha-BITJEBE Theme for Komari Monitor",
-    "version": "1.1.7",
+    "version": "1.2.0",
     "author": "BITJEBE",
-    "url": "https://github.com/BITJEBE/nezha-BITJEBE",
+    "url": "https://github.com/mozziexwz/komari-nezha",
     "preview": "preview.png",
     "configuration": {
         "type": "managed",
@@ -16,28 +16,28 @@
             {
                 "key": "CustomBackgroundImage",
                 "name": "背景图片",
-                "type": "input",
+                "type": "string",
                 "default": "",
                 "help": "桌面端背景图片URL，留空则不显示背景图。支持图片直链或随机图API。"
             },
             {
                 "key": "CustomMobileBackgroundImage",
                 "name": "移动端背景图片",
-                "type": "input",
+                "type": "string",
                 "default": "",
                 "help": "移动端单独的背景图片URL，留空则跟随桌面端设置。"
             },
             {
                 "key": "CustomLogo",
                 "name": "站点Logo",
-                "type": "input",
+                "type": "string",
                 "default": "/favicon.ico",
                 "help": "站点Logo图片URL，显示在左上角和浏览器标签页。"
             },
             {
                 "key": "CustomIllustration",
                 "name": "自定义插图",
-                "type": "input",
+                "type": "string",
                 "default": "",
                 "help": "首页右侧的自定义插图URL，留空使用默认插图。"
             },
@@ -56,7 +56,7 @@
             {
                 "key": "CustomLinks",
                 "name": "自定义链接",
-                "type": "input",
+                "type": "string",
                 "default": "",
                 "help": "JSON格式的自定义链接数组，显示在顶部导航栏。格式: [{\"link\":\"https://example.com\",\"name\":\"示例\"}]"
             },
@@ -84,9 +84,25 @@
             {
                 "key": "GroupOrder",
                 "name": "分组显示顺序",
-                "type": "input",
+                "type": "string",
                 "default": "",
                 "help": "自定义首页分组顺序，All 固定最前。支持逗号/换行分隔或 JSON 数组，例如 香港,日本,美国。未列出的分组会按名称排在后面。"
+            },
+            {
+                "key": "DefaultSortType",
+                "name": "默认排序方式",
+                "type": "select",
+                "options": "default,remaining,name,uptime,system,cpu,mem,disk,up,down,up total,down total",
+                "default": "default",
+                "help": "首页服务器列表的默认排序方式。remaining 为按剩余天数排序，default 为按后端权重排序。"
+            },
+            {
+                "key": "DefaultSortOrder",
+                "name": "默认排序方向",
+                "type": "select",
+                "options": "desc,asc",
+                "default": "desc",
+                "help": "默认排序方向（asc 为升序，如剩余天数由少到多；desc 为降序）。当默认排序方式为 default 时无效。"
             },
             {
                 "key": "DisableAnimatedMan",
@@ -209,7 +225,7 @@
             {
                 "key": "ServerBillingCurrencyOverrides",
                 "name": "服务器货币覆盖",
-                "type": "input",
+                "type": "string",
                 "default": "",
                 "help": "JSON对象，按服务器UUID、卡片ID或名称指定货币，例如 {\"Tokyo\":\"JPY\",\"spartanhost\":\"USD\"}。【更推荐】直接在 Komari 后端服务器的 tags 字段里加 <JPY>/<USD>/<CNY> 等元标签，例如把 KDDI 的 tags 改成 \"Tokyonline; KDDI; <JPY>\"，主题会自动识别且不在前端显示该标签。优先级：本JSON > tags元标签 > 默认账单货币 > 后端currency字段。"
             },
@@ -241,7 +257,7 @@
             {
                 "key": "TrafficResetDayOverrides",
                 "name": "流量重置日覆盖",
-                "type": "input",
+                "type": "string",
                 "default": "",
                 "help": "JSON对象，按服务器UUID、卡片ID或名称指定每月流量重置日，例如 {\"Tokyo\":1,\"server-uuid\":15}。更推荐直接在 Komari 节点 tags 里加 <TRD:1> 这类元标签；tags 优先级最高，本配置作为兜底。都没有时显示 N/A。"
             }

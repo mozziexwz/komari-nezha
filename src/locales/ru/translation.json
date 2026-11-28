@@ -133,5 +133,30 @@
     "themeBy": "Тема от "
   },
   "NoResults": "Ничего не найдено.",
-  "nezha": "Nezha Monitoring"
+  "nezha": "Nezha Monitoring",
+  "sort": {
+    "label": "Сортировка",
+    "sortBy": "Сортировать по",
+    "sortOrder": "Порядок",
+    "chooseType": "Выберите тип",
+    "chooseOrder": "Выберите порядок",
+    "types": {
+      "default": "По умолчанию",
+      "remaining": "Осталось дней",
+      "name": "Имя",
+      "uptime": "Аптайм",
+      "system": "Система",
+      "cpu": "CPU",
+      "mem": "Память",
+      "disk": "Диск",
+      "up": "Загрузка",
+      "down": "Скачивание",
+      "up total": "Всего загружено",
+      "down total": "Всего скачано"
+    },
+    "orders": {
+      "desc": "По убыванию",
+      "asc": "По возрастанию"
+    }
+  }
 }

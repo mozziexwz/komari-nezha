@@ -134,5 +134,30 @@
   "ToggleLightMode": "切换亮色模式",
   "ToggleDarkMode": "切换暗色模式",
   "ToggleSystemMode": "切换系统模式",
-  "Home": "首页"
+  "Home": "首页",
+  "sort": {
+    "label": "排序",
+    "sortBy": "排序方式",
+    "sortOrder": "排序方向",
+    "chooseType": "选择排序方式",
+    "chooseOrder": "选择排序方向",
+    "types": {
+      "default": "默认",
+      "remaining": "剩余天数",
+      "name": "名称",
+      "uptime": "运行时间",
+      "system": "系统",
+      "cpu": "CPU",
+      "mem": "内存",
+      "disk": "存储",
+      "up": "上传速率",
+      "down": "下载速率",
+      "up total": "总上传",
+      "down total": "总下载"
+    },
+    "orders": {
+      "desc": "降序",
+      "asc": "升序"
+    }
+  }
 }

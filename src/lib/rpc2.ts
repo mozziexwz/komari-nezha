@@ -207,6 +207,7 @@ export class RPC2Client {
       const response = await fetch(this.baseUrl, {
         method: "POST",
         headers: this.options.headers,
+        credentials: "include",
         body: JSON.stringify(request),
         signal: options.timeout ? AbortSignal.timeout(options.timeout) : undefined,
       });
@@ -253,6 +254,7 @@ export class RPC2Client {
       const response = await fetch(this.baseUrl, {
         method: "POST",
         headers: this.options.headers,
+        credentials: "include",
         body: JSON.stringify(batchRequest),
       });
 

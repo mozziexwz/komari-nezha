@@ -1,8 +1,33 @@
 import { createContext } from "react"
 
-export type SortType = "default" | "name" | "uptime" | "system" | "cpu" | "mem" | "disk" | "up" | "down" | "up total" | "down total"
+export type SortType =
+  | "default"
+  | "remaining"
+  | "name"
+  | "uptime"
+  | "system"
+  | "cpu"
+  | "mem"
+  | "disk"
+  | "up"
+  | "down"
+  | "up total"
+  | "down total"
 
-export const SORT_TYPES: SortType[] = ["default", "name", "uptime", "system", "cpu", "mem", "disk", "up", "down", "up total", "down total"]
+export const SORT_TYPES: SortType[] = [
+  "default",
+  "remaining",
+  "name",
+  "uptime",
+  "system",
+  "cpu",
+  "mem",
+  "disk",
+  "up",
+  "down",
+  "up total",
+  "down total",
+]
 
 export type SortOrder = "asc" | "desc"
 
@@ -13,6 +38,7 @@ export interface SortContextType {
   sortOrder: SortOrder
   setSortType: (sortType: SortType) => void
   setSortOrder: (sortOrder: SortOrder) => void
+  applyDefaultSort: (sortType?: string, sortOrder?: string) => void
 }
 
 export const SortContext = createContext<SortContextType | undefined>(undefined)
