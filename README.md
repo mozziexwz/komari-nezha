@@ -1,4 +1,4 @@
-# nezha-BITJEBE
+# nezha
 
 基于 [nezha-dash-v1](https://github.com/Akizon77/nezha-dash-v1) 二次开发的 [Komari Monitor](https://github.com/komari-monitor/komari) 自定义主题。
 
@@ -17,10 +17,9 @@
 - 支持所有 [Radix UI 颜色](https://www.radix-ui.com/themes/docs/theme/color)：Gray、Gold、Red、Blue、Green、Purple、Teal、Sky 等
 - 自动分配颜色：未指定颜色的标签会根据文本哈希自动分配视觉上区分度高的颜色
 
-### 服务监控
-- 30 天服务可用性监控，按日统计在线/离线/延迟
-- Komari 1.2.6+ 使用支持 raw/rollup 的 `public:queryMetrics`；旧版后端自动回退到 `common:getRecords`
-- 平均延迟计算自动排除无数据的天数
+### 节点网络监控
+- 在节点详情页查看 Ping 延迟和丢包率，支持切换时间范围。
+- 根据 Komari 后端版本处理丢包对平均延迟的影响。
 
 ### 管理员快捷续费
 - 登录管理员账号后，即将到期和已过期的节点会显示「已续费」。提前显示的天数取自 Komari 的到期提醒设置，读取失败时默认 7 天。
@@ -33,6 +32,8 @@
 - 干净的代码库，无外部脚本依赖
 
 ## 安装方法
+
+> **旧版升级提醒** 从 v2.0.0 起，主题标识由 `nezha-BITJEBE` 改为 `nezha`，旧设置不会自动迁移。请先记录原有设置，启用新版后在「nezha 主题管理」中重新配置。若已有同名主题，请先备份，详见[升级注意事项](CHANGELOG.md#v200)。
 
 ### 方法一：通过 Komari 管理面板上传
 1. 从 [Releases](https://github.com/mozziexwz/komari-nezha/releases/latest) 下载 `nezha-dash-theme-v*.zip` 主题包
