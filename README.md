@@ -22,6 +22,11 @@
 - Komari 1.2.6+ 使用支持 raw/rollup 的 `public:queryMetrics`；旧版后端自动回退到 `common:getRecords`
 - 平均延迟计算自动排除无数据的天数
 
+### 管理员快捷续费
+- 登录管理员账号后，即将到期和已过期的节点会显示「已续费」。提前显示的天数取自 Komari 的到期提醒设置，读取失败时默认 7 天。
+- 完成付款后，点击「已续费」核对新到期日，可按周期顺延或手动调整。确认后只更新节点到期时间，不会发起付款。
+- 过期超过 30 天时从今天起算，否则从原到期日起算。未配置计费周期时默认顺延一个月，请在提交前确认日期。
+
 ### 其他改进
 - 服务器详情页移除了 GPU 部分（Komari 后端不支持 GPU 数据）
 - 页头站点描述从 Komari 后端设置中获取
@@ -30,14 +35,14 @@
 ## 安装方法
 
 ### 方法一：通过 Komari 管理面板上传
-1. 从 [Releases](https://github.com/BITJEBE/nezha-BITJEBE/releases) 下载最新的 zip 文件
+1. 从 [Releases](https://github.com/mozziexwz/komari-nezha/releases/latest) 下载 `nezha-dash-theme-v*.zip` 主题包
 2. 进入 Komari 管理面板 -> 主题管理
 3. 点击上传并选择 zip 文件
 
 ### 方法二：从源码构建
 ```bash
-git clone https://github.com/BITJEBE/nezha-BITJEBE.git
-cd nezha-BITJEBE
+git clone https://github.com/mozziexwz/komari-nezha.git
+cd komari-nezha
 npm install
 npm run build
 ```
@@ -50,10 +55,10 @@ npm run build
 - `traffic_limit`：流量上限（字节）
 - `traffic_limit_type`：`sum` | `max` | `min` | `up` | `down`
 
-Agent 的 `--month-rotate n` 控制累计流量在每月第 `n` 天归零。主题里的重置倒计时需通过以下任一方式设置：
+流量重置倒计时优先使用 Komari 1.7.0 返回的 `traffic_cycle_end`。周期结束后显示 0 日，等待后端提供下一周期。这个字段缺失或无效时，主题依次读取以下配置，均未配置时显示 `N/A`。
 
-- 推荐：在节点 `tags` 中添加 `<TRD:n>`，例如 `<TRD:1>`。
-- 或在主题设置的「流量重置日覆盖」中按 UUID、卡片 ID 或名称配置。
+1. 节点 `tags` 中的 `<TRD:n>`，例如 `<TRD:1>` 表示每月 1 日。
+2. 主题设置的「流量重置日覆盖」，可按 UUID、卡片 ID 或名称配置。
 
 `expired_at` 是套餐到期日期，用于资产剩余价值计算，不是流量重置日。
 

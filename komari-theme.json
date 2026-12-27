@@ -2,7 +2,7 @@
     "name": "nezha-BITJEBE",
     "short": "nezha-BITJEBE",
     "description": "nezha-BITJEBE Theme for Komari Monitor",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "author": "BITJEBE",
     "url": "https://github.com/mozziexwz/komari-nezha",
     "preview": "preview.png",
@@ -259,7 +259,7 @@
                 "name": "流量重置日覆盖",
                 "type": "string",
                 "default": "",
-                "help": "JSON对象，按服务器UUID、卡片ID或名称指定每月流量重置日，例如 {\"Tokyo\":1,\"server-uuid\":15}。更推荐直接在 Komari 节点 tags 里加 <TRD:1> 这类元标签；tags 优先级最高，本配置作为兜底。都没有时显示 N/A。"
+                "help": "按服务器 UUID、卡片 ID 或名称指定每月流量重置日，例如 {\"Tokyo\":1,\"server-uuid\":15}。倒计时优先使用 Komari 返回的周期结束时间，其次使用节点的 <TRD:1> 等标签，最后使用本配置。均不可用时显示 N/A。"
             }
         ]
     }
