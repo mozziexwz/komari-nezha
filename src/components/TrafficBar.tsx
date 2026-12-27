@@ -5,6 +5,7 @@ interface TrafficBarProps {
   used: number
   limit: number
   resetDay?: number
+  cycleEnd?: string
   limitType: string
 }
 
@@ -13,7 +14,10 @@ function getMonthlyResetDate(now: Date, day: number): Date {
   return new Date(now.getFullYear(), now.getMonth(), Math.min(day, lastDay))
 }
 
-function calcResetDays(resetDay?: number): string {
+function calcResetDays(resetDay?: number, cycleEnd?: string): string {
+  const end = Date.parse(cycleEnd || "")
+  if (Number.isFinite(end)) return Math.max(0, Math.ceil((end - Date.now()) / 86400000)) + "日"
+
   if (!resetDay || resetDay < 1 || resetDay > 31) return "N/A"
 
   const now = new Date()
@@ -40,7 +44,7 @@ function getColor(percent: number): string {
   return `hsl(${(100 - percent) * 1.4}, 70%, 50%)`
 }
 
-export default function TrafficBar({ used, limit, resetDay, limitType }: TrafficBarProps) {
+export default function TrafficBar({ used, limit, resetDay, cycleEnd, limitType }: TrafficBarProps) {
   const [infoIndex, setInfoIndex] = useState(0)
   const [fading, setFading] = useState(false)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -54,7 +58,7 @@ export default function TrafficBar({ used, limit, resetDay, limitType }: Traffic
   const percentStr = percent.toFixed(2)
   const usedFormatted = formatBytes(used)
   const limitFormatted = formatBytes(limit)
-  const resetDays = calcResetDays(resetDay)
+  const resetDays = calcResetDays(resetDay, cycleEnd)
 
   // 根据设置构建要显示的信息项
   const infoItems: string[] = []

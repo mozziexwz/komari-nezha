@@ -17,6 +17,33 @@ import { getKomariNodes, uuidToNumber } from "./utils"
 const PING_LATENCY_METRIC = "ping.latency_ms"
 const PING_LOSS_METRIC = "ping.loss"
 
+let backendVersion: string | undefined
+let versionRequest: Promise<string> | undefined
+
+function fetchBackendVersion(): Promise<string> {
+  versionRequest ??= SharedClient()
+    .call<undefined, { version?: string }>("common:getVersion", undefined, { timeout: 3000 })
+    .then((result) => {
+      backendVersion = typeof result?.version === "string" && result.version ? result.version : "unknown"
+      return backendVersion
+    })
+    .catch(() => backendVersion ?? "unknown")
+    .finally(() => {
+      versionRequest = undefined
+    })
+  return versionRequest
+}
+
+export function backendExcludesPingLossFromLatency(version = ""): boolean {
+  const release = /^v?(\d+)\.(\d+)\.(\d+)/.exec(version)
+  if (release) {
+    const major = Number(release[1])
+    return major > 1 || (major === 1 && Number(release[2]) >= 7)
+  }
+  const snapshot = /^Snapshot-(\d{10})/.exec(version)
+  return !!snapshot && Number(snapshot[1]) >= 2612190243
+}
+
 interface KomariMetricPoint {
   time?: string
   value?: number | null
@@ -93,16 +120,16 @@ function buildPingLossLookup(seriesList: KomariMetricSeries[]): Map<string, Map<
   return lookup
 }
 
-function latencyWithoutLoss(value: unknown, count: number, loss?: PingLossSample): number | null {
+function latencyWithoutLoss(value: unknown, count: number, loss: PingLossSample | undefined, backendAlreadyExcluded: boolean): number | null {
   const average = Number(value)
-  if (!Number.isFinite(average)) return null
-  if (!loss) return average >= 0 ? average : null
+  if (!Number.isFinite(average) || (loss && loss.ratio >= 1)) return null
+  if (!loss || backendAlreadyExcluded) return average >= 0 ? average : null
 
   const lost = count * loss.ratio
   const valid = count - lost
   if (valid <= 0) return null
 
-  // ping.latency_ms stores -1 for lost probes, so remove that contribution.
+  // Before 1.7, ping.latency_ms included -1 for lost probes.
   const latency = (average * count + lost) / valid
   return Number.isFinite(latency) && latency >= 0 ? latency : null
 }
@@ -114,9 +141,9 @@ function isMetricApiUnavailable(error: unknown): boolean {
 async function fetchPingMetricSeries(
   params: Record<string, unknown>,
   maxPoints: number,
-): Promise<{ series: KomariMetricSeries[]; tasks: KomariPingTask[] }> {
+): Promise<{ series: KomariMetricSeries[]; tasks: KomariPingTask[]; backendAlreadyExcluded: boolean }> {
   const client = SharedClient()
-  const [result, taskResult] = await Promise.all([
+  const [result, taskResult, version] = await Promise.all([
     client.callViaHTTP<Record<string, unknown>, KomariMetricResponse>(
       "public:queryMetrics",
       {
@@ -130,6 +157,7 @@ async function fetchPingMetricSeries(
       { timeout: 30000 },
     ),
     client.callViaHTTP<undefined, KomariPingTask[]>("public:getPublicPingTasks", undefined, { timeout: 30000 }),
+    backendVersion ?? fetchBackendVersion(),
   ])
   const tasks = Array.isArray(taskResult) ? taskResult : []
   const taskClients = new Map(tasks.map((task) => [String(task.id), new Set(task.clients || [])]))
@@ -143,6 +171,7 @@ async function fetchPingMetricSeries(
   return {
     series,
     tasks,
+    backendAlreadyExcluded: backendExcludesPingLossFromLatency(version),
   }
 }
 
@@ -151,6 +180,7 @@ function monitorDataFromMetricSeries(
   tasks: KomariPingTask[],
   serverId: number,
   serverName: string,
+  backendAlreadyExcluded: boolean,
 ): NezhaMonitor[] {
   const taskNames = new Map(tasks.map((task) => [String(task.id), task.name || `task_${task.id}`]))
   const lossLookup = buildPingLossLookup(seriesList)
@@ -180,7 +210,7 @@ function monitorDataFromMetricSeries(
       if (time === null || point.value === null || point.value === undefined) continue
       const count = metricPointCount(point)
       const loss = lossPoints?.get(time)
-      const latency = latencyWithoutLoss(point.value, count, loss)
+      const latency = latencyWithoutLoss(point.value, count, loss, backendAlreadyExcluded)
       if (latency !== null) lastGood = latency
 
       monitor.created_at.push(time)
@@ -195,7 +225,12 @@ function monitorDataFromMetricSeries(
   return monitors.sort((a, b) => a.monitor_id - b.monitor_id || a.monitor_name.localeCompare(b.monitor_name))
 }
 
-function serviceDataFromMetricSeries(seriesList: KomariMetricSeries[], tasks: KomariPingTask[], entityIds: string[]): Record<string, ServiceData> {
+function serviceDataFromMetricSeries(
+  seriesList: KomariMetricSeries[],
+  tasks: KomariPingTask[],
+  entityIds: string[],
+  backendAlreadyExcluded: boolean,
+): Record<string, ServiceData> {
   const DAY_MS = 24 * 60 * 60 * 1000
   const HOUR_MS = 60 * 60 * 1000
   const now = Math.floor(Date.now() / HOUR_MS) * HOUR_MS
@@ -260,7 +295,7 @@ function serviceDataFromMetricSeries(seriesList: KomariMetricSeries[], tasks: Ko
         else accumulator.up[dayIndex] += count
       }
 
-      const latency = latencyWithoutLoss(point.value, count, loss)
+      const latency = latencyWithoutLoss(point.value, count, loss, backendAlreadyExcluded)
       const validCount = loss ? count * (1 - loss.ratio) : Number(point.value) >= 0 ? count : 0
       if (latency !== null && validCount > 0) {
         accumulator.delaySum[dayIndex] += latency * validCount
@@ -377,6 +412,21 @@ export const fetchLoginUser = async (): Promise<LoginUserResponse> => {
   }
   return data
 }
+
+export async function fetchAdminExpireLeadDays(): Promise<number> {
+  try {
+    const settings = await SharedClient().call("admin:getSettings")
+    const days = settings?.expire_notification_lead_days
+    return Number.isInteger(days) && days >= 0 ? days : 7
+  } catch {
+    return 7
+  }
+}
+
+export async function renewKomariClient(uuid: string, expiredAtISO: string): Promise<void> {
+  await SharedClient().callViaHTTP("admin:editClient", { uuid, expired_at: expiredAtISO }, { timeout: 30000 })
+}
+
 export const fetchMonitor = async (server_id: number, hours: number = 24): Promise<MonitorResponse> => {
   // 获取 uuid 和服务器名称
   const km_nodes: Record<string, any> = await getKomariNodes()
@@ -394,7 +444,7 @@ export const fetchMonitor = async (server_id: number, hours: number = 24): Promi
     const metricData = await fetchPingMetricSeries({ entity_id: uuid, hours }, maxPoints)
     return {
       success: true,
-      data: monitorDataFromMetricSeries(metricData.series, metricData.tasks, server_id, serverName),
+      data: monitorDataFromMetricSeries(metricData.series, metricData.tasks, server_id, serverName, metricData.backendAlreadyExcluded),
     }
   } catch (error) {
     // Komari <= 1.2.5 does not expose the metric API.
@@ -644,7 +694,7 @@ export const fetchService = async (): Promise<ServiceResponse> => {
     return {
       success: true,
       data: {
-        services: serviceDataFromMetricSeries(metricData.series, metricData.tasks, uuids),
+        services: serviceDataFromMetricSeries(metricData.series, metricData.tasks, uuids, metricData.backendAlreadyExcluded),
         cycle_transfer_stats: {},
       },
     }
@@ -821,15 +871,7 @@ export const fetchSetting = async (): Promise<SettingResponse> => {
       win[key] = value
     }
   }
-  let version = "unknown"
-  if (!privateSite) {
-    try {
-      const km_version = await SharedClient().call("common:getVersion")
-      version = km_version.version || "unknown"
-    } catch {
-      version = "unknown"
-    }
-  }
+  const version = privateSite ? "unknown" : await fetchBackendVersion()
   const km_data: SettingResponse = {
     success: true,
     data: {

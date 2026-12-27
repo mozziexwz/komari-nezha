@@ -16,7 +16,7 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ url, child
   const [needReconnect, setNeedReconnect] = useState(false)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  const getData = () => {
+  const getData = (propagateError = false) => {
     const rpc2 = SharedClient()
     return rpc2
       .call("common:getNodesLatestStatus")
@@ -29,9 +29,15 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ url, child
         })
       })
       .catch((err) => {
+        if (propagateError) throw err
         // 单次失败不影响后续轮询;不向上抛出避免变成未处理的 Promise rejection
         console.warn("getNodesLatestStatus 失败,等待下一轮:", err?.message || err)
       })
+  }
+
+  const refreshNodes = async () => {
+    await getKomariNodes(true)
+    await getData(true)
   }
 
   useEffect(() => {
@@ -178,6 +184,7 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ url, child
     lastMessage,
     connected,
     messageHistory,
+    refreshNodes,
     reconnect,
     needReconnect,
     setNeedReconnect,

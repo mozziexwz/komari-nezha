@@ -878,7 +878,12 @@ export const komariToNezhaWebsocketResponse = (data: any): NezhaWebsocketRespons
       traffic_limit: server.traffic_limit || 0,
       traffic_limit_type: server.traffic_limit_type || "sum",
       traffic_reset_day: trafficResetDay || 0,
+      traffic_cycle_end: typeof status?.traffic_cycle_end === "string" ? status.traffic_cycle_end : "",
+      traffic_cycle_mode: typeof status?.traffic_cycle_mode === "string" ? status.traffic_cycle_mode : "",
+      traffic_calibrated: status?.traffic_calibrated === true,
       expired_at: server.expired_at || "",
+      billing_cycle: Number(server.billing_cycle || 0),
+      auto_renewal: server.auto_renewal === true || server.auto_renewal === 1 || server.auto_renewal === "1",
       online: status ? status.online === true : false,
       tags: typeof server.tags === "string" ? server.tags : "",
       currency: typeof server.currency === "string" ? server.currency : "",
@@ -902,6 +907,8 @@ let __nodesCache__ : any = null
 let __nodesCachePromise__: Promise<any> | null = null
 export const getKomariNodes = async (force = false) => {
   if (force) {
+    // A read started before admin:editClient may still contain the old expiry.
+    if (__nodesCachePromise__) await __nodesCachePromise__.catch(() => undefined)
     __nodesCache__ = null
   }
 

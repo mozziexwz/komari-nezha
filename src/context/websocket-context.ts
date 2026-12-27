@@ -5,6 +5,7 @@ export interface WebSocketContextType {
   connected: boolean
   messageHistory: { data: string }[]
   reconnect: () => void
+  refreshNodes?: () => Promise<void>
   needReconnect: boolean
   setNeedReconnect: (needReconnect: boolean) => void
 }

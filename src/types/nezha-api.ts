@@ -16,7 +16,12 @@ export interface NezhaServer {
   traffic_limit?: number
   traffic_limit_type?: string
   traffic_reset_day?: number
+  traffic_cycle_end?: string
+  traffic_cycle_mode?: string
+  traffic_calibrated?: boolean
   expired_at?: string
+  billing_cycle?: number
+  auto_renewal?: boolean
   // Komari 后端权威 online 字段(基于 WS 连接 + presence TTL),优先于 last_active 时间差
   online?: boolean
   // Komari 后端 tags 字段透传,用于让消费者(如资产卡片)读取 <JPY> 等内嵌元标签

@@ -4,16 +4,16 @@ import TrafficBar from "@/components/TrafficBar"
 import { formatBytes } from "@/lib/format"
 import { GetFontLogoClass, GetOsName, MageMicrosoftWindows } from "@/lib/logo-class"
 import { cn, calcTrafficUsed, formatNezhaInfo, parsePublicNote } from "@/lib/utils"
-import { NezhaServer } from "@/types/nezha-api"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
 import PlanInfo from "./PlanInfo"
+import type { ServerCardProps } from "./ServerCard"
 import BillingInfo from "./billingInfo"
 import { Card } from "./ui/card"
 import { Separator } from "./ui/separator"
 
-export default function ServerCardInline({ now, serverInfo }: { now: number; serverInfo: NezhaServer }) {
+export default function ServerCardInline({ now, serverInfo, canRenew, onRenewClick }: ServerCardProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { name, country_code, online, cpu, up, down, mem, stg, platform, uptime, net_in_transfer, net_out_transfer, public_note, traffic_limit, traffic_limit_type, traffic_reset_day } = formatNezhaInfo(
@@ -31,6 +31,7 @@ export default function ServerCardInline({ now, serverInfo }: { now: number; ser
   const customBackgroundImage = (window.CustomBackgroundImage as string) !== "" ? window.CustomBackgroundImage : undefined
 
   const parsedData = parsePublicNote(public_note)
+  const billingProps = { parsedData, canRenew, onRenewClick, expiredAt: serverInfo.expired_at }
 
   return online ? (
     <section>
@@ -50,7 +51,7 @@ export default function ServerCardInline({ now, serverInfo }: { now: number; ser
           </div>
           <div className="relative w-28 flex flex-col">
             <p className={cn("break-normal font-bold tracking-tight", showFlag ? "text-xs " : "text-sm")}>{name}</p>
-            {parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
+            <BillingInfo {...billingProps} />
           </div>
         </section>
         <Separator orientation="vertical" className="h-8 mx-0 ml-2" />
@@ -118,6 +119,7 @@ export default function ServerCardInline({ now, serverInfo }: { now: number; ser
               used={calcTrafficUsed(net_out_transfer, net_in_transfer, traffic_limit_type)}
               limit={traffic_limit}
               resetDay={traffic_reset_day}
+              cycleEnd={serverInfo.traffic_cycle_end}
               limitType={traffic_limit_type}
             />
           )}
@@ -142,7 +144,7 @@ export default function ServerCardInline({ now, serverInfo }: { now: number; ser
         </div>
         <div className="relative flex flex-col">
           <p className={cn("break-normal font-bold w-28 tracking-tight", showFlag ? "text-xs" : "text-sm")}>{name}</p>
-          {parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
+          <BillingInfo {...billingProps} />
         </div>
       </section>
       <Separator orientation="vertical" className="h-8 ml-3 lg:ml-1 mr-3" />

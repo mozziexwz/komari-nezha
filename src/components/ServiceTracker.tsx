@@ -1,6 +1,6 @@
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { fetchLoginUser, fetchService, updateThemeSetting } from "@/lib/nezha-api"
+import { fetchService, updateThemeSetting } from "@/lib/nezha-api"
 import { NezhaServer, ServiceData } from "@/types/nezha-api"
 import { ExclamationTriangleIcon } from "@heroicons/react/20/solid"
 import { useQuery } from "@tanstack/react-query"
@@ -18,7 +18,7 @@ function getHiddenServices(): string[] {
   return []
 }
 
-export function ServiceTracker({ serverList }: { serverList: NezhaServer[] }) {
+export function ServiceTracker({ serverList, isLoggedIn }: { serverList: NezhaServer[]; isLoggedIn: boolean }) {
   const { t } = useTranslation()
   const [hiddenServices, setHiddenServices] = useState<string[]>(getHiddenServices)
 
@@ -30,16 +30,6 @@ export function ServiceTracker({ serverList }: { serverList: NezhaServer[] }) {
     refetchInterval: 600000, // 10分钟刷新一次，30天数据变化缓慢
     staleTime: 300000, // 5分钟内不重复请求
   })
-
-  const { data: userData } = useQuery({
-    queryKey: ["login-user"],
-    queryFn: () => fetchLoginUser(),
-    retry: 0,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-  })
-
-  const isLoggedIn = !!userData?.data?.id
 
   const toggleService = (name: string) => {
     const next = hiddenServices.includes(name) ? hiddenServices.filter((n) => n !== name) : [...hiddenServices, name]

@@ -1,6 +1,7 @@
 import AssetSummaryWidget from "@/components/AssetSummaryWidget"
 import GlobalMap from "@/components/GlobalMap"
 import GroupSwitch from "@/components/GroupSwitch"
+import RenewConfirmDialog from "@/components/RenewConfirmDialog"
 import ServerCard from "@/components/ServerCard"
 import ServerCardInline from "@/components/ServerCardInline"
 import ServerOverview from "@/components/ServerOverview"
@@ -14,7 +15,8 @@ import { SORT_ORDERS, SORT_TYPES, SortOrder, SortType } from "@/context/sort-con
 import { useSort } from "@/hooks/use-sort"
 import { useStatus } from "@/hooks/use-status"
 import { useWebSocketContext } from "@/hooks/use-websocket-context"
-import { fetchServerGroup } from "@/lib/nezha-api"
+import { fetchAdminExpireLeadDays, fetchLoginUser, fetchServerGroup } from "@/lib/nezha-api"
+import { isServerEligibleForRenew, type RenewableServer } from "@/lib/renewal"
 import { cn, compareRemainingDays, formatNezhaInfo, getServerRemainingDays } from "@/lib/utils"
 import { NezhaWebsocketResponse } from "@/types/nezha-api"
 import { ServerGroup } from "@/types/nezha-api"
@@ -31,6 +33,21 @@ export default function Servers() {
     queryFn: () => fetchServerGroup(),
   })
   const { lastMessage, connected } = useWebSocketContext()
+  const { data: userData, isFetchedAfterMount, isSuccess } = useQuery({
+    queryKey: ["login-user"],
+    queryFn: fetchLoginUser,
+    retry: 0,
+  })
+  // On a return visit the cached user may belong to a previous session.
+  const isAdmin = isFetchedAfterMount && isSuccess && !!userData?.data?.id
+  const { data: expireLeadDays = 7, isPending: loadingLeadDays } = useQuery({
+    queryKey: ["admin-expire-lead-days"],
+    queryFn: fetchAdminExpireLeadDays,
+    enabled: isAdmin,
+    staleTime: 5 * 60 * 1000,
+    retry: 0,
+  })
+  const [renewTarget, setRenewTarget] = useState<RenewableServer | null>(null)
   const { status } = useStatus()
   const [showServices, setShowServices] = useState<string>("0")
   const [showMap, setShowMap] = useState<string>("0")
@@ -242,6 +259,7 @@ export default function Servers() {
     return sortOrder === "asc" ? comparison : -comparison
   })
 
+  const NodeCard = inline === "1" ? ServerCardInline : ServerCard
   return (
     <div className="mx-auto w-full max-w-5xl px-0">
       <ServerOverview
@@ -396,21 +414,29 @@ export default function Servers() {
         </Popover>
       </div>
       {showMap === "1" && <GlobalMap now={nezhaWsData.now} serverList={nezhaWsData?.servers || []} />}
-      {showServices === "1" && <ServiceTracker serverList={filteredServers} />}
-      {inline === "1" && (
-        <section ref={containerRef} className="flex flex-col gap-2 overflow-x-scroll scrollbar-hidden mt-6 server-inline-list">
-          {filteredServers.map((serverInfo) => (
-            <ServerCardInline now={nezhaWsData.now} key={serverInfo.id} serverInfo={serverInfo} />
-          ))}
-        </section>
-      )}
-      {inline === "0" && (
-        <section ref={containerRef} className="grid grid-cols-1 gap-2 md:grid-cols-2 mt-6 server-card-list">
-          {filteredServers.map((serverInfo) => (
-            <ServerCard now={nezhaWsData.now} key={serverInfo.id} serverInfo={serverInfo} />
-          ))}
-        </section>
-      )}
+      {showServices === "1" && <ServiceTracker serverList={filteredServers} isLoggedIn={isAdmin} />}
+      <section
+        ref={containerRef}
+        className={
+          inline === "1"
+            ? "flex flex-col gap-2 overflow-x-scroll scrollbar-hidden mt-6 server-inline-list"
+            : "grid grid-cols-1 gap-2 md:grid-cols-2 mt-6 server-card-list"
+        }
+      >
+        {filteredServers.map((serverInfo) => {
+          const canRenew = isAdmin && !loadingLeadDays && isServerEligibleForRenew(serverInfo, expireLeadDays)
+          return (
+            <NodeCard
+              now={nezhaWsData.now}
+              key={serverInfo.id}
+              serverInfo={serverInfo}
+              canRenew={canRenew}
+              onRenewClick={canRenew ? () => setRenewTarget(serverInfo) : undefined}
+            />
+          )
+        })}
+      </section>
+      {isAdmin && renewTarget && <RenewConfirmDialog server={renewTarget} onClose={() => setRenewTarget(null)} />}
     </div>
   )
 }

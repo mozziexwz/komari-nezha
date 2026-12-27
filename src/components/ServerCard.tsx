@@ -13,7 +13,14 @@ import BillingInfo from "./billingInfo"
 import { Badge } from "./ui/badge"
 import { Card } from "./ui/card"
 
-export default function ServerCard({ now, serverInfo }: { now: number; serverInfo: NezhaServer }) {
+export interface ServerCardProps {
+  now: number
+  serverInfo: NezhaServer
+  canRenew?: boolean
+  onRenewClick?: () => void
+}
+
+export default function ServerCard({ now, serverInfo, canRenew, onRenewClick }: ServerCardProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { name, country_code, online, cpu, up, down, mem, stg, net_in_transfer, net_out_transfer, public_note, platform, traffic_limit, traffic_limit_type, traffic_reset_day } = formatNezhaInfo(
@@ -37,6 +44,7 @@ export default function ServerCard({ now, serverInfo }: { now: number; serverInf
   const fixedTopServerName = window.FixedTopServerName as boolean
 
   const parsedData = parsePublicNote(public_note)
+  const billingProps = { parsedData, canRenew, onRenewClick, expiredAt: serverInfo.expired_at }
 
   return online ? (
     <Card
@@ -69,16 +77,16 @@ export default function ServerCard({ now, serverInfo }: { now: number; serverInf
               "lg:hidden": fixedTopServerName,
             })}
           >
-            {parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
+            <BillingInfo {...billingProps} />
           </div>
         </div>
       </section>
       <div
-        className={cn("flex items-center gap-2 -mt-2 lg:hidden", {
+        className={cn("flex flex-wrap justify-center items-center gap-2 -mt-2 lg:hidden", {
           "lg:flex": fixedTopServerName,
         })}
       >
-        {parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
+        <BillingInfo {...billingProps} horizontal />
       </div>
       <div className="flex flex-col lg:items-start items-center gap-2">
         <section
@@ -134,6 +142,7 @@ export default function ServerCard({ now, serverInfo }: { now: number; serverInf
             used={calcTrafficUsed(net_out_transfer, net_in_transfer, traffic_limit_type)}
             limit={traffic_limit}
             resetDay={traffic_reset_day}
+            cycleEnd={serverInfo.traffic_cycle_end}
             limitType={traffic_limit_type}
           />
         )}
@@ -188,16 +197,16 @@ export default function ServerCard({ now, serverInfo }: { now: number; serverInf
               "lg:hidden": fixedTopServerName,
             })}
           >
-            {parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
+            <BillingInfo {...billingProps} />
           </div>
         </div>
       </section>
       <div
-        className={cn("flex items-center gap-2 lg:hidden", {
+        className={cn("flex flex-wrap justify-center items-center gap-2 lg:hidden", {
           "lg:flex": fixedTopServerName,
         })}
       >
-        {parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
+        <BillingInfo {...billingProps} horizontal />
       </div>
       {parsedData?.planDataMod && <PlanInfo parsedData={parsedData} />}
     </Card>
