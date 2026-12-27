@@ -1,12 +1,4 @@
 {
-  "serviceTracker": {
-    "delay": "Latencia",
-    "noService": "No hay datos de servicio",
-    "uptime": "Tiempo de actividad",
-    "daysAgo": "días atrás",
-    "today": "Hoy",
-    "loading": "Cargando..."
-  },
   "serverDetail": {
     "disk": "Disco",
     "region": "Región",
@@ -59,11 +51,6 @@
     "totalServers": "Total de Servidores",
     "offlineServers": "Servidores fuera de línea"
   },
-  "map": {
-    "Regions": "Regiones",
-    "Servers": "Servidores",
-    "Distributions": "Servidores distribuidos en"
-  },
   "overview": "Descripción general",
   "dashboard": "Panel",
   "nezha": "Monitor Nezha",
@@ -78,11 +65,6 @@
     "totalUpload": "Subida",
     "totalDownload": "Bajada",
     "stg": "Alm."
-  },
-  "cycleTransfer": {
-    "used": "Usado",
-    "total": "total",
-    "nextUpdate": "próxima actualización"
   },
   "tabSwitch": {
     "Detail": "Detalle",

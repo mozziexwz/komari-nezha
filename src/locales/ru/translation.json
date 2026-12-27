@@ -1,9 +1,4 @@
 {
-  "map": {
-    "Servers": "сервера",
-    "Distributions": "Серверы распределены в",
-    "Regions": "Регионы"
-  },
   "serverDetailChart": {
     "disk": "Диск",
     "download": "Скачивание",
@@ -51,11 +46,6 @@
     "websocketDisconnected": "WebSocket отключен",
     "processing": "Обработка..."
   },
-  "cycleTransfer": {
-    "nextUpdate": "следующее обновление",
-    "used": "использовано",
-    "total": "всего"
-  },
   "dashboard": "Панель",
   "online": "Онлайн",
   "refreshing": "Обновление",
@@ -66,14 +56,6 @@
     "speed": "Скорость",
     "onlineServers": "Серверы в сети",
     "offlineServers": "Серверы не в сети"
-  },
-  "serviceTracker": {
-    "noService": "Нет данных о сервисе",
-    "delay": "Задержка",
-    "daysAgo": "Дней назад",
-    "today": "Сегодня",
-    "uptime": "Аптайм",
-    "loading": "Загрузка..."
   },
   "serverDetail": {
     "status": "Статус",

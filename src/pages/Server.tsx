@@ -1,11 +1,9 @@
 import AssetSummaryWidget from "@/components/AssetSummaryWidget"
-import GlobalMap from "@/components/GlobalMap"
 import GroupSwitch from "@/components/GroupSwitch"
 import RenewConfirmDialog from "@/components/RenewConfirmDialog"
 import ServerCard from "@/components/ServerCard"
 import ServerCardInline from "@/components/ServerCardInline"
 import ServerOverview from "@/components/ServerOverview"
-import { ServiceTracker } from "@/components/ServiceTracker"
 import VisitorCapsuleBar from "@/components/VisitorCapsuleBar"
 import { Loader } from "@/components/loading/Loader"
 import { Label } from "@/components/ui/label"
@@ -20,7 +18,7 @@ import { isServerEligibleForRenew, type RenewableServer } from "@/lib/renewal"
 import { cn, compareRemainingDays, formatNezhaInfo, getServerRemainingDays } from "@/lib/utils"
 import { NezhaWebsocketResponse } from "@/types/nezha-api"
 import { ServerGroup } from "@/types/nezha-api"
-import { ArrowDownIcon, ArrowUpIcon, ArrowsUpDownIcon, ChartBarSquareIcon, MapIcon, ViewColumnsIcon } from "@heroicons/react/20/solid"
+import { ArrowDownIcon, ArrowUpIcon, ArrowsUpDownIcon, ViewColumnsIcon } from "@heroicons/react/20/solid"
 import { useQuery } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -49,8 +47,6 @@ export default function Servers() {
   })
   const [renewTarget, setRenewTarget] = useState<RenewableServer | null>(null)
   const { status } = useStatus()
-  const [showServices, setShowServices] = useState<string>("0")
-  const [showMap, setShowMap] = useState<string>("0")
   const [inline, setInline] = useState<string>("0")
   const containerRef = useRef<HTMLDivElement>(null)
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false)
@@ -75,15 +71,6 @@ export default function Servers() {
   }
 
   useEffect(() => {
-    const showServicesState = localStorage.getItem("showServices")
-    if (window.ForceShowServices) {
-      setShowServices("1")
-    } else if (showServicesState !== null) {
-      setShowServices(showServicesState)
-    }
-  }, [])
-
-  useEffect(() => {
     const checkInlineSettings = () => {
       const isMobile = window.innerWidth < 768
 
@@ -103,15 +90,6 @@ export default function Servers() {
 
     return () => {
       window.removeEventListener("resize", checkInlineSettings)
-    }
-  }, [])
-
-  useEffect(() => {
-    const showMapState = localStorage.getItem("showMap")
-    if (window.ForceShowMap) {
-      setShowMap("1")
-    } else if (showMapState !== null) {
-      setShowMap(showMapState)
     }
   }, [])
 
@@ -277,50 +255,6 @@ export default function Servers() {
         <section className="flex items-center gap-2 w-full overflow-hidden">
           <button
             onClick={() => {
-              setShowMap(showMap === "0" ? "1" : "0")
-              localStorage.setItem("showMap", showMap === "0" ? "1" : "0")
-            }}
-            className={cn(
-              "rounded-[50px] bg-white dark:bg-stone-800 cursor-pointer p-[10px] transition-all border dark:border-none border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]",
-              {
-                "shadow-[inset_0_1px_0_rgba(0,0,0,0.2)] !bg-blue-600 hover:!bg-blue-600 border-blue-600 dark:border-blue-600": showMap === "1",
-                "text-white": showMap === "1",
-              },
-              {
-                "bg-opacity-70 dark:bg-opacity-70": customBackgroundImage,
-              },
-            )}
-          >
-            <MapIcon
-              className={cn("size-[13px]", {
-                "text-white": showMap === "1",
-              })}
-            />
-          </button>
-          <button
-            onClick={() => {
-              setShowServices(showServices === "0" ? "1" : "0")
-              localStorage.setItem("showServices", showServices === "0" ? "1" : "0")
-            }}
-            className={cn(
-              "rounded-[50px] bg-white dark:bg-stone-800 cursor-pointer p-[10px] transition-all border dark:border-none border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]",
-              {
-                "shadow-[inset_0_1px_0_rgba(0,0,0,0.2)] !bg-blue-600 hover:!bg-blue-600 border-blue-600 dark:border-blue-600": showServices === "1",
-                "text-white": showServices === "1",
-              },
-              {
-                "bg-opacity-70 dark:bg-opacity-70": customBackgroundImage,
-              },
-            )}
-          >
-            <ChartBarSquareIcon
-              className={cn("size-[13px]", {
-                "text-white": showServices === "1",
-              })}
-            />
-          </button>
-          <button
-            onClick={() => {
               setInline(inline === "0" ? "1" : "0")
               localStorage.setItem("inline", inline === "0" ? "1" : "0")
             }}
@@ -413,8 +347,6 @@ export default function Servers() {
           </PopoverContent>
         </Popover>
       </div>
-      {showMap === "1" && <GlobalMap now={nezhaWsData.now} serverList={nezhaWsData?.servers || []} />}
-      {showServices === "1" && <ServiceTracker serverList={filteredServers} isLoggedIn={isAdmin} />}
       <section
         ref={containerRef}
         className={

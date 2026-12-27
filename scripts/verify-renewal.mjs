@@ -1,5 +1,6 @@
 // Run from the project root with node scripts/verify-renewal.mjs
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import { createServer } from "vite"
 
 const vite = await createServer({ server: { middlewareMode: true, hmr: false }, optimizeDeps: { noDiscovery: true } })
@@ -56,6 +57,37 @@ try {
     assert.equal(backendExcludesPingLossFromLatency(version), true, version)
   }
   console.log("Renewal dates, eligibility and backend versions passed")
+
+  const { normalizeSortType, normalizeSortOrder } = await vite.ssrLoadModule("/src/context/sort-context.ts")
+  const theme = JSON.parse(readFileSync("komari-theme.json", "utf8"))
+  assert.equal(theme.name, "nezha")
+  assert.equal(theme.short, "nezha")
+  const fields = new Map(theme.configuration.data.map((item) => [item.key, item]))
+  assert.equal(fields.has("ForceShowServices"), false)
+  assert.equal(fields.has("ForceShowMap"), false)
+
+  function checkOptions(key, labels, values, normalize) {
+    const field = fields.get(key)
+    assert.equal(field.options, labels.join(","))
+    assert.equal(field.default, labels[0])
+    values.forEach((value, index) => {
+      for (const option of [labels[index], value, value.toUpperCase()]) {
+        assert.equal(normalize(option), value)
+        assert.equal(normalize(`  ${option}  `), value)
+      }
+    })
+    for (const invalid of [undefined, "", "  ", "unknown", "up total extra", "名称排序", "constructor"]) {
+      assert.equal(normalize(invalid), undefined)
+    }
+  }
+  checkOptions(
+    "DefaultSortType",
+    ["默认", "剩余天数", "名称", "运行时间", "系统", "CPU", "内存", "存储", "上传速率", "下载速率", "总上传", "总下载"],
+    ["default", "remaining", "name", "uptime", "system", "cpu", "mem", "disk", "up", "down", "up total", "down total"],
+    normalizeSortType,
+  )
+  checkOptions("DefaultSortOrder", ["降序", "升序"], ["desc", "asc"], normalizeSortOrder)
+  console.log("Theme manifest and Chinese / legacy sort options passed")
 } finally {
   await vite.close()
 }

@@ -1,12 +1,5 @@
 {
   "refreshing": "Aktualisieren",
-  "serviceTracker": {
-    "uptime": "Uptime",
-    "today": "Heute",
-    "noService": "Keine Servicedaten",
-    "daysAgo": "vor Tagen",
-    "loading": "Laden..."
-  },
   "serverCard": {
     "uptime": "Uptime",
     "mem": "MEM",
@@ -60,11 +53,6 @@
     "usage-baseed": "Verwendungsbasiert"
   },
   "overview": "Überblick",
-  "map": {
-    "Regions": "Regionen",
-    "Servers": "server",
-    "Distributions": "Server sind verteilt in"
-  },
   "pwa": {
     "reload": "Update",
     "newContent": "Neue Inhalte verfügbar",
@@ -109,11 +97,6 @@
     "totalBandwidth": "Gesamte Bandbreite",
     "speed": "Geschwindigkeit",
     "network": "Netzwerk"
-  },
-  "cycleTransfer": {
-    "used": "benutzt",
-    "total": "gesamt",
-    "nextUpdate": "nächstes update"
   },
   "footer": {
     "themeBy": "Design von "

@@ -1,6 +1,6 @@
 import { ReactNode, useCallback, useRef, useState } from "react"
 
-import { SORT_ORDERS, SORT_TYPES, SortContext, SortOrder, SortType } from "./sort-context"
+import { SortContext, SortOrder, SortType, normalizeSortOrder, normalizeSortType } from "./sort-context"
 
 export function SortProvider({ children }: { children: ReactNode }) {
   const [sortType, setSortTypeState] = useState<SortType>("default")
@@ -21,12 +21,10 @@ export function SortProvider({ children }: { children: ReactNode }) {
   const applyDefaultSort = useCallback((defaultType?: string, defaultOrder?: string) => {
     if (userCustomizedRef.current || defaultAppliedRef.current) return
     defaultAppliedRef.current = true
-    if (defaultType && SORT_TYPES.includes(defaultType as SortType)) {
-      setSortTypeState(defaultType as SortType)
-    }
-    if (defaultOrder && SORT_ORDERS.includes(defaultOrder as SortOrder)) {
-      setSortOrderState(defaultOrder as SortOrder)
-    }
+    const type = normalizeSortType(defaultType)
+    const order = normalizeSortOrder(defaultOrder)
+    if (type) setSortTypeState(type)
+    if (order) setSortOrderState(order)
   }, [])
 
   return (
